@@ -38,9 +38,8 @@ import {
   readDashboardBackup,
   saveDashboardState,
 } from './storage';
-import type { DashboardGroup, Shortcut, TodoItem } from './types';
-import { TodoPanel } from './TodoPanel';
-import { buildCardLayout, fitCardLayout, moveLayoutCard, snapCardPosition, CARD_GAP, CARD_ROW_HEIGHT, CARD_ROW_STEP, type CardPosition } from './cardLayout';
+import type { DashboardGroup, Shortcut } from './types';
+import { computeBentoLayout, CARD_GAP } from './cardLayout';
 
 function makeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -77,7 +76,6 @@ type ConfirmDialogState =
   | null;
 
 type DraggedSection = { groupId: string; sectionId: string };
-type CardDropTarget = CardPosition;
 type DraggedShortcut = DraggedSection & { shortcutId: string };
 type ShortcutDropTarget = DraggedSection & {
   shortcutId: string | null;
@@ -85,7 +83,6 @@ type ShortcutDropTarget = DraggedSection & {
 };
 type ShortcutTooltip = {
   shortcutId: string;
-  title: string;
   url: string;
   left: number;
   top: number;
@@ -120,7 +117,6 @@ function ShortcutVisual({ shortcut }: { shortcut: Shortcut }) {
 
 function App() {
   const [viewMode, setViewMode] = useState<'simple' | 'cards'>('simple');
-  const [todos, setTodos] = useState<TodoItem[]>([]);
   const [groups, setGroups] = useState<DashboardGroup[]>([]);
   const [favoriteShortcutIds, setFavoriteShortcutIds] = useState<string[]>([]);
   const [favoritesDialogOpen, setFavoritesDialogOpen] = useState(false);
@@ -147,23 +143,23 @@ function App() {
   const [bookmarkTree, setBookmarkTree] = useState<BookmarkImportNode[] | null>(null);
   const [draggedSection, setDraggedSection] = useState<DraggedSection | null>(null);
   const [cardDragPoint, setCardDragPoint] = useState<{ x: number; y: number } | null>(null);
-  const [cardDropTarget, setCardDropTarget] = useState<CardDropTarget | null>(null);
+  const [cardDropTargetId, setCardDropTargetId] = useState<string | null>(null);
   const railRef = useRef<HTMLDivElement>(null);
-  const [railColumns, setRailColumns] = useState(1);
-  const [railHeight, setRailHeight] = useState(1);
+  const [railSize, setRailSize] = useState({ width: 1200, height: 760 });
   const [sectionPages, setSectionPages] = useState<Record<string, number>>({});
-  const shortcutRows = Math.max(1, Math.floor((railHeight - CARD_GAP - 104) / 89));
-  const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
-  const sections = groups.flatMap((group) => group.sections);
-  const cardLayout = fitCardLayout(buildCardLayout(sections.map((section) => ({
-    id: section.id,
-    rows: Math.max(1, Math.ceil(((cardHeights[section.id] ?? (section.shortcuts.length
-      ? 48 + 20 + Math.ceil(section.shortcuts.length / 4) * 89 : 140)) + CARD_GAP) / CARD_ROW_STEP)),
-    position: section.gridPositions?.[railColumns],
-  })), railColumns), railHeight);
-  const previewLayout = draggedSection && cardDropTarget
-    ? fitCardLayout(moveLayoutCard(cardLayout, draggedSection.sectionId, cardDropTarget), railHeight) : cardLayout;
-  const canvasColumns = Math.max(railColumns, ...previewLayout.map((card) => card.x + 1));
+  const sectionEntries = groups.flatMap((group) =>
+    group.sections.map((section) => ({ groupId: group.id, section })),
+  );
+  const sectionEntryMap = new Map(sectionEntries.map((entry) => [entry.section.id, entry]));
+  const bentoRows = computeBentoLayout(
+    sectionEntries.map((entry) => ({
+      id: entry.section.id,
+      itemCount: entry.section.shortcuts.length,
+    })),
+    railSize.width,
+    railSize.height,
+    CARD_GAP,
+  );
   const [draggedShortcut, setDraggedShortcut] = useState<DraggedShortcut | null>(null);
   const [shortcutDropTarget, setShortcutDropTarget] = useState<ShortcutDropTarget | null>(null);
   const [shortcutTooltip, setShortcutTooltip] = useState<ShortcutTooltip | null>(null);
@@ -171,9 +167,8 @@ function App() {
     source: DraggedSection;
     startX: number;
     startY: number;
-    target: CardDropTarget | null;
+    targetSectionId: string | null;
     active: boolean;
-    offsetY: number;
   } | null>(null);
 
 
@@ -184,7 +179,6 @@ function App() {
       setGroups(state.groups);
       setFavoriteShortcutIds(state.favoriteShortcutIds ?? []);
       setUserName(state.userName);
-      setTodos(state.todos ?? []);
       setViewMode(state.viewMode ?? 'simple');
       setIsHydrated(true);
     });
@@ -200,31 +194,29 @@ function App() {
 
   useEffect(() => {
     if (!isHydrated) return;
-    void saveDashboardState({ groups, userName, todos, viewMode, favoriteShortcutIds }).catch((error) => {
+    void saveDashboardState({ groups, userName, viewMode, favoriteShortcutIds }).catch((error) => {
       console.error('Failed to save dashboard state:', error);
     });
-  }, [groups, isHydrated, userName, todos, viewMode, favoriteShortcutIds]);
+  }, [groups, isHydrated, userName, viewMode, favoriteShortcutIds]);
 
   useEffect(() => {
     const rail = railRef.current;
     if (!rail) return;
     const measure = () => {
       const width = rail.clientWidth;
-      setRailHeight(Math.max(1, rail.clientHeight - 14));
-      setRailColumns(Math.max(1, Math.floor((width + CARD_GAP) / (380 + CARD_GAP))));
-      const heights: Record<string, number> = {};
-      rail.querySelectorAll<HTMLElement>('.shortcut-section').forEach((card) => {
-        heights[card.dataset.sectionId!] = card.getBoundingClientRect().height;
-      });
-      setCardHeights((current) => Object.entries(heights).some(([id, height]) =>
-        Math.abs((current[id] ?? 0) - height) > 1) ? heights : current);
+      const height = rail.clientHeight;
+      if (width <= 0 || height <= 0) return;
+      setRailSize((current) =>
+        Math.abs(current.width - width) > 1 || Math.abs(current.height - height) > 1
+          ? { width, height }
+          : current,
+      );
     };
     const observer = new ResizeObserver(measure);
     observer.observe(rail);
-    rail.querySelectorAll('.shortcut-section').forEach((card) => observer.observe(card));
     measure();
     return () => observer.disconnect();
-  }, [groups, isEditMode, simpleView]);
+  }, [simpleView]);
 
   const time = new Intl.DateTimeFormat('zh-CN', {
     hour: '2-digit',
@@ -286,18 +278,19 @@ function App() {
     setShortcutTooltip(null);
   }
 
-  function moveSection(source: DraggedSection, target: CardDropTarget) {
-    const nextLayout = fitCardLayout(moveLayoutCard(cardLayout, source.sectionId, target), railHeight);
+  function moveSection(source: DraggedSection, targetSectionId: string) {
+    if (source.sectionId === targetSectionId) return;
     commitWithAnimation(() => {
-      setGroups((current) => current.map((group) => ({
-        ...group,
-        sections: group.sections.map((section) => {
-          const position = nextLayout.find((card) => card.id === section.id);
-          return position ? { ...section, gridPositionUnit: 1, gridPositions: {
-            ...section.gridPositions, [railColumns]: { x: position.x, y: position.y },
-          } } : section;
-        }),
-      })));
+      setGroups((current) => current.map((group) => {
+        if (group.id !== source.groupId) return group;
+        const fromIndex = group.sections.findIndex((section) => section.id === source.sectionId);
+        const toIndex = group.sections.findIndex((section) => section.id === targetSectionId);
+        if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return group;
+        const nextSections = [...group.sections];
+        const [moved] = nextSections.splice(fromIndex, 1);
+        nextSections.splice(toIndex, 0, moved);
+        return { ...group, sections: nextSections };
+      }));
     });
   }
 
@@ -364,13 +357,12 @@ function App() {
     setShortcutDropTarget(null);
   }
 
-  function showShortcutTooltip(element: HTMLElement, shortcutId: string, title: string, url: string) {
+  function showShortcutTooltip(element: HTMLElement, shortcutId: string, url: string) {
     const bounds = element.getBoundingClientRect();
     const above = bounds.bottom + 76 > window.innerHeight;
     const halfWidth = Math.min(440, window.innerWidth - 32) / 2;
     setShortcutTooltip({
       shortcutId,
-      title,
       url,
       left: Math.min(Math.max(bounds.left + bounds.width / 2, halfWidth + 16), window.innerWidth - halfWidth - 16),
       top: above ? bounds.top - 8 : bounds.bottom + 8,
@@ -504,7 +496,7 @@ function App() {
   }
 
   function exportBackup() {
-    downloadDashboardBackup({ groups, userName, todos, viewMode, favoriteShortcutIds });
+    downloadDashboardBackup({ groups, userName, viewMode, favoriteShortcutIds });
   }
 
   async function importBackup(file: File) {
@@ -513,7 +505,6 @@ function App() {
     setGroups(state.groups);
     setFavoriteShortcutIds(state.favoriteShortcutIds ?? []);
     setUserName(state.userName);
-    setTodos(state.todos ?? []);
     setViewMode(state.viewMode ?? 'simple');
   }
 
@@ -744,9 +735,9 @@ function App() {
                 }}
                 aria-label={`${shortcut.title}，地址：${shortcut.url}`}
                 aria-describedby={shortcutTooltip?.shortcutId === shortcut.id ? 'shortcut-address-tooltip' : undefined}
-                onMouseEnter={(event) => { if (!draggedFavoriteId) showShortcutTooltip(event.currentTarget, shortcut.id, shortcut.title, shortcut.url); }}
+                onMouseEnter={(event) => { if (!draggedFavoriteId) showShortcutTooltip(event.currentTarget, shortcut.id, shortcut.url); }}
                 onMouseLeave={() => setShortcutTooltip(null)}
-                onFocus={(event) => showShortcutTooltip(event.currentTarget, shortcut.id, shortcut.title, shortcut.url)}
+                onFocus={(event) => showShortcutTooltip(event.currentTarget, shortcut.id, shortcut.url)}
                 onBlur={() => setShortcutTooltip(null)}>
                 <span className="shortcut-icon"><ShortcutVisual shortcut={shortcut} /></span><span className="simple-link-title">{shortcut.title}</span>
               </a>{editingFavorites && <button className="favorite-remove" type="button" aria-label={`从常用移除${shortcut.title}`} title="从常用移除" onClick={() => toggleFavorite(shortcut.id)}><X size={13} /></button>}</div>)}</div>
@@ -754,23 +745,12 @@ function App() {
             </div>
           </section>
         </section>
-        <TodoPanel items={todos} onChange={setTodos} disabled={!isHydrated} />
       </div> : <section
         className="dashboard-region"
         aria-label="快捷入口卡片"
       >
-        <div className={`group-rail${isEditMode ? ' is-position-editing' : ''}`} ref={railRef} style={{
-          gridTemplateColumns: `repeat(${canvasColumns}, 380px)`,
-          '--card-max-height': `${Math.max(1, railHeight - CARD_GAP)}px`,
-          gridAutoRows: `${CARD_ROW_HEIGHT}px`,
-        } as CSSProperties}>
-          {draggedSection && cardDropTarget && (() => {
-            const moving = previewLayout.find((card) => card.id === draggedSection.sectionId);
-            return moving && <div className="card-position-placeholder" aria-hidden="true" style={{
-              gridColumn: moving.x + 1, gridRow: `${moving.y + 1} / span ${moving.rows}`,
-            }} />;
-          })()}
-          {isHydrated && groups.every((group) => group.sections.length === 0) && (
+        <div className={`group-rail${isEditMode ? ' is-position-editing' : ''}`} ref={railRef}>
+          {isHydrated && sectionEntries.length === 0 && (
             <div className="empty-dashboard">
               <div className="empty-dashboard-icon">
                 <Plus size={30} />
@@ -786,319 +766,324 @@ function App() {
               </button>
             </div>
           )}
-          {groups.map((group) => (
-            <div className="flat-card-container" key={group.id}>
-                {group.sections.map((section) => {
-                  const pageSize = shortcutRows * 4;
-                  const pageCount = Math.max(1, Math.ceil(section.shortcuts.length / pageSize));
-                  const page = Math.min(sectionPages[section.id] ?? 0, pageCount - 1);
-                  const pageShortcuts = section.shortcuts.slice(page * pageSize, (page + 1) * pageSize);
-                  const isDragging =
-                    draggedSection?.groupId === group.id &&
-                    draggedSection.sectionId === section.id;
-                  const position = previewLayout.find((card) => card.id === section.id)!;
+          {bentoRows.map((row, rowIndex) => (
+            <div className="bento-row" key={rowIndex} style={{ flex: `${row.heightWeight} 1 0` }}>
+              {row.cards.map((card) => {
+                const entry = sectionEntryMap.get(card.id);
+                if (!entry) return null;
+                const { groupId, section } = entry;
+                const pageSize = card.tileGrid.pageSize;
+                const pageCount = Math.max(1, Math.ceil(section.shortcuts.length / pageSize));
+                const page = Math.min(sectionPages[section.id] ?? 0, pageCount - 1);
+                const pageShortcuts = section.shortcuts.slice(page * pageSize, (page + 1) * pageSize);
+                const isDragging =
+                  draggedSection?.groupId === groupId &&
+                  draggedSection.sectionId === section.id;
 
-                  return (
-                  <section
-                    id={`section-${section.id}`}
-                    data-section-id={section.id}
-                    className={`shortcut-section${isDragging ? ' is-dragging' : ''}`}
-                    key={section.id}
-                    style={{
-                      viewTransitionName: `section-${section.id}`,
-                      '--section-rows': Math.max(1, Math.ceil(pageShortcuts.length / 4)),
-                      gridColumn: position.x + 1,
-                      gridRow: `${position.y + 1} / span ${position.rows}`,
-                    } as CSSProperties}
-                  >
-                    <header className="section-header">
-                      <div className="section-title-row">
-                        {isEditMode && (
-                          <button
-                            type="button"
-                            className="section-drag-handle"
-                            aria-label={`拖动调整${section.title}的位置`}
-                            title="拖动卡片到空白处"
-                            onPointerDown={(event) => {
-                              if (event.button !== 0) return;
-                              event.preventDefault();
-                              event.currentTarget.setPointerCapture(event.pointerId);
-                              cardDragRef.current = {
-                                source: { groupId: group.id, sectionId: section.id },
-                                startX: event.clientX,
-                                startY: event.clientY,
-                                target: null,
-                                active: false,
-                                offsetY: event.clientY - event.currentTarget.closest('.shortcut-section')!.getBoundingClientRect().top,
-                              };
-                            }}
-                            onPointerMove={(event) => {
-                              const drag = cardDragRef.current;
-                              if (!drag) return;
-                              if (!drag.active && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) return;
-                              if (!drag.active) {
-                                drag.active = true;
-                                setDraggedSection(drag.source);
+                return (
+                <section
+                  id={`section-${section.id}`}
+                  data-section-id={section.id}
+                  className={`shortcut-section${isDragging ? ' is-dragging' : ''}${cardDropTargetId === section.id ? ' is-card-drop-target' : ''}`}
+                  key={section.id}
+                  style={{
+                    flex: `${card.widthWeight} 1 0`,
+                    viewTransitionName: `section-${section.id}`,
+                    '--bento-cols': card.tileGrid.cols,
+                    '--bento-rows': card.tileGrid.rows,
+                    '--bento-row-height': `${card.tileGrid.tileRowHeight}px`,
+                  } as CSSProperties}
+                >
+                  <header className="section-header">
+                    <div className="section-title-row">
+                      {isEditMode && (
+                        <button
+                          type="button"
+                          className="section-drag-handle"
+                          aria-label={`拖动调整${section.title}的位置`}
+                          title="拖动卡片交换顺序"
+                          onPointerDown={(event) => {
+                            if (event.button !== 0) return;
+                            event.preventDefault();
+                            event.currentTarget.setPointerCapture(event.pointerId);
+                            cardDragRef.current = {
+                              source: { groupId, sectionId: section.id },
+                              startX: event.clientX,
+                              startY: event.clientY,
+                              targetSectionId: null,
+                              active: false,
+                            };
+                          }}
+                          onPointerMove={(event) => {
+                            const drag = cardDragRef.current;
+                            if (!drag) return;
+                            if (!drag.active && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) return;
+                            if (!drag.active) {
+                              drag.active = true;
+                              setDraggedSection(drag.source);
+                            }
+                            setCardDragPoint({ x: event.clientX, y: event.clientY });
+                            const rail = railRef.current;
+                            if (!rail) return;
+                            let hoveredId: string | null = null;
+                            rail.querySelectorAll<HTMLElement>('.shortcut-section[data-section-id]').forEach((cardEl) => {
+                              const rect = cardEl.getBoundingClientRect();
+                              if (
+                                event.clientX >= rect.left &&
+                                event.clientX <= rect.right &&
+                                event.clientY >= rect.top &&
+                                event.clientY <= rect.bottom
+                              ) {
+                                const id = cardEl.dataset.sectionId ?? null;
+                                if (id && id !== drag.source.sectionId) hoveredId = id;
                               }
-                              setCardDragPoint({ x: event.clientX, y: event.clientY });
-                              const rail = railRef.current;
-                              if (!rail) return;
-                              const bounds = rail.getBoundingClientRect();
-                              if (event.clientX < bounds.left || event.clientX > bounds.right ||
-                                  event.clientY < bounds.top || event.clientY > bounds.bottom) {
-                                drag.target = null;
-                                setCardDropTarget(null);
-                                return;
-                              }
-                              if (event.clientX > bounds.right - 40) rail.scrollLeft += 20;
-                              else if (event.clientX < bounds.left + 40) rail.scrollLeft -= 20;
-                              const columnWidth = 380 + CARD_GAP;
-                              drag.target = snapCardPosition(cardLayout, drag.source.sectionId, {
-                                x: Math.max(0, Math.min(canvasColumns - 1, Math.floor((event.clientX - bounds.left + rail.scrollLeft) / columnWidth))),
-                                y: Math.max(0, Math.round((event.clientY - bounds.top - drag.offsetY) / CARD_ROW_STEP)),
-                              });
-                              setCardDropTarget(drag.target);
-                            }}
-                            onPointerUp={() => {
-                              const drag = cardDragRef.current;
-                              if (drag?.active && drag.target) moveSection(drag.source, drag.target);
-                              cardDragRef.current = null;
-                              setDraggedSection(null);
-                              setCardDragPoint(null);
-                              setCardDropTarget(null);
-                            }}
-                            onPointerCancel={() => {
-                              cardDragRef.current = null;
-                              setDraggedSection(null);
-                              setCardDragPoint(null);
-                              setCardDropTarget(null);
-                            }}
-                          >
-                            <GripVertical size={16} />
-                          </button>
-                        )}
-                        <h2>{section.title}</h2>
-                      </div>
+                            });
+                            drag.targetSectionId = hoveredId;
+                            setCardDropTargetId(hoveredId);
+                          }}
+                          onPointerUp={() => {
+                            const drag = cardDragRef.current;
+                            if (drag?.active && drag.targetSectionId) moveSection(drag.source, drag.targetSectionId);
+                            cardDragRef.current = null;
+                            setDraggedSection(null);
+                            setCardDragPoint(null);
+                            setCardDropTargetId(null);
+                          }}
+                          onPointerCancel={() => {
+                            cardDragRef.current = null;
+                            setDraggedSection(null);
+                            setCardDragPoint(null);
+                            setCardDropTargetId(null);
+                          }}
+                        >
+                          <GripVertical size={16} />
+                        </button>
+                      )}
+                      <h2>{section.title}</h2>
+                      <span className="section-count">{section.shortcuts.length}</span>
+                    </div>
+                    <div className="section-header-right">
+                      {pageCount > 1 && <nav className="card-page-controls" aria-label={`${section.title}入口翻页`}>
+                        <button type="button" disabled={page === 0} aria-label="上一页"
+                          onClick={() => setSectionPages((current) => ({ ...current, [section.id]: page - 1 }))}>‹</button>
+                        <span>{page + 1}/{pageCount}</span>
+                        <button type="button" disabled={page === pageCount - 1} aria-label="下一页"
+                          onClick={() => setSectionPages((current) => ({ ...current, [section.id]: page + 1 }))}>›</button>
+                      </nav>}
                       {isEditMode && <div className="section-actions">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setNameDialog({
-                              kind: 'edit-section',
-                              groupId: group.id,
-                              sectionId: section.id,
-                              title: section.title,
-                            })
-                          }
-                          aria-label={`修改${section.title}的名称`}
-                          title="修改卡片名称"
-                        >
-                          <Pencil size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setShortcutDialog({
-                              mode: 'add',
-                              groupId: group.id,
-                              sectionId: section.id,
-                            })
-                          }
-                          aria-label={`向${section.title}添加快捷入口`}
-                          title="添加快捷入口"
-                        >
-                          <Plus size={17} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setConfirmDialog({
-                              kind: 'section',
-                              groupId: group.id,
-                              sectionId: section.id,
-                              title: section.title,
-                            })
-                          }
-                          aria-label={`删除${section.title}`}
-                          title="删除卡片"
-                        >
-                          <X size={16} />
-                        </button>
-                      </div>}
-                    </header>
-
-                    {section.shortcuts.length > 0 ? (
-                      <div
-                        className={`shortcut-grid${shortcutDropTarget?.groupId === group.id && shortcutDropTarget.sectionId === section.id && shortcutDropTarget.shortcutId === null ? ' is-drop-target' : ''}`}
-                        onDragOver={(event) => {
-                          if (!draggedShortcut) return;
-                          event.preventDefault();
-                          event.stopPropagation();
-                          event.dataTransfer.dropEffect = 'move';
-                          setShortcutDropTarget({
-                            groupId: group.id,
-                            sectionId: section.id,
-                            shortcutId: null,
-                            position: 'after',
-                          });
-                        }}
-                        onDrop={(event) => {
-                          if (!draggedShortcut) return;
-                          event.preventDefault();
-                          event.stopPropagation();
-                          moveShortcut();
-                        }}
-                      >
-                        {pageShortcuts.map((shortcut) => {
-                          const shortcutDropPosition =
-                            shortcutDropTarget?.groupId === group.id &&
-                            shortcutDropTarget.sectionId === section.id &&
-                            shortcutDropTarget.shortcutId === shortcut.id
-                              ? shortcutDropTarget.position
-                              : null;
-                          return (
-                            <div
-                              className={`shortcut-tile-wrap${draggedShortcut?.shortcutId === shortcut.id ? ' is-dragging' : ''}${shortcutDropPosition ? ` drop-${shortcutDropPosition}` : ''}`}
-                              key={shortcut.id}
-                              onDragOver={(event) => {
-                                if (!draggedShortcut) return;
-                                event.preventDefault();
-                                event.stopPropagation();
-                                event.dataTransfer.dropEffect = 'move';
-                                const bounds = event.currentTarget.getBoundingClientRect();
-                                const position =
-                                  event.clientX < bounds.left + bounds.width / 2
-                                    ? 'before'
-                                    : 'after';
-                                setShortcutDropTarget({
-                                  groupId: group.id,
-                                  sectionId: section.id,
-                                  shortcutId: shortcut.id,
-                                  position,
-                                });
-                              }}
-                              onDrop={(event) => {
-                                if (!draggedShortcut) return;
-                                event.preventDefault();
-                                event.stopPropagation();
-                                moveShortcut();
-                              }}
-                                onContextMenu={(event) => {
-                                  if (!isEditMode) return;
-                                  event.preventDefault();
-                                setConfirmDialog({
-                                  kind: 'shortcut',
-                                  groupId: group.id,
-                                  sectionId: section.id,
-                                  shortcutId: shortcut.id,
-                                  title: shortcut.title,
-                                });
-                              }}
-                            >
-                              <a
-                                className="shortcut-tile"
-                                href={shortcut.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                draggable={isEditMode}
-                                aria-label={`${shortcut.title}，地址：${shortcut.url}`}
-                                aria-describedby={
-                                  shortcutTooltip?.shortcutId === shortcut.id
-                                    ? 'shortcut-address-tooltip'
-                                    : undefined
-                                }
-                                onMouseEnter={(event) =>
-                                  showShortcutTooltip(event.currentTarget, shortcut.id, shortcut.title, shortcut.url)
-                                }
-                                onMouseLeave={() => setShortcutTooltip(null)}
-                                onFocus={(event) =>
-                                  showShortcutTooltip(event.currentTarget, shortcut.id, shortcut.title, shortcut.url)
-                                }
-                                onBlur={() => setShortcutTooltip(null)}
-                                onDragStart={(event) => {
-                                  if (!isEditMode) return;
-                                  event.dataTransfer.effectAllowed = 'move';
-                                  event.dataTransfer.setData('text/plain', shortcut.id);
-                                  setShortcutTooltip(null);
-                                  setDraggedShortcut({
-                                    groupId: group.id,
-                                    sectionId: section.id,
-                                    shortcutId: shortcut.id,
-                                  });
-                                }}
-                                onDragEnd={() => {
-                                  setDraggedShortcut(null);
-                                  setShortcutDropTarget(null);
-                                }}
-                              >
-                                <span className="shortcut-icon" style={{ color: shortcut.tone }}>
-                                  <ShortcutVisual shortcut={shortcut} />
-                                </span>
-                                <span>{shortcut.title}</span>
-                              </a>
-                              {isEditMode && <button
-                                type="button"
-                                className="shortcut-edit-button"
-                                aria-label={`编辑${shortcut.title}`}
-                                title="编辑快捷入口"
-                                onClick={() =>
-                                  setShortcutDialog({
-                                    mode: 'edit',
-                                    groupId: group.id,
-                                    sectionId: section.id,
-                                    shortcut,
-                                  })
-                                }
-                              >
-                                <Pencil size={14} />
-                              </button>}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      isEditMode ? <button
+                      <button
                         type="button"
-                        className={`empty-section${shortcutDropTarget?.groupId === group.id && shortcutDropTarget.sectionId === section.id ? ' is-shortcut-drop-target' : ''}`}
-                        onDragOver={(event) => {
-                          if (!draggedShortcut) return;
-                          event.preventDefault();
-                          event.stopPropagation();
-                          event.dataTransfer.dropEffect = 'move';
-                          setShortcutDropTarget({
-                            groupId: group.id,
+                        onClick={() =>
+                          setNameDialog({
+                            kind: 'edit-section',
+                            groupId,
                             sectionId: section.id,
-                            shortcutId: null,
-                            position: 'after',
-                          });
-                        }}
-                        onDrop={(event) => {
-                          if (!draggedShortcut) return;
-                          event.preventDefault();
-                          event.stopPropagation();
-                          moveShortcut();
-                        }}
+                            title: section.title,
+                          })
+                        }
+                        aria-label={`修改${section.title}的名称`}
+                        title="修改卡片名称"
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() =>
                           setShortcutDialog({
                             mode: 'add',
-                            groupId: group.id,
+                            groupId,
                             sectionId: section.id,
                           })
                         }
+                        aria-label={`向${section.title}添加快捷入口`}
+                        title="添加快捷入口"
                       >
-                        <Plus size={17} /> 添加第一个快捷入口
-                      </button> : <div className="empty-section is-readonly">暂无快捷入口</div>
-                    )}
-                    {pageCount > 1 && <nav className="card-page-controls" aria-label={`${section.title}入口翻页`}>
-                      <button type="button" disabled={page === 0} aria-label="上一页"
-                        onClick={() => setSectionPages((current) => ({ ...current, [section.id]: page - 1 }))}>‹</button>
-                      <span>{page + 1} / {pageCount}</span>
-                      <button type="button" disabled={page === pageCount - 1} aria-label="下一页"
-                        onClick={() => setSectionPages((current) => ({ ...current, [section.id]: page + 1 }))}>›</button>
-                    </nav>}
-                  </section>
-                  );
-                })}
+                        <Plus size={17} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfirmDialog({
+                            kind: 'section',
+                            groupId,
+                            sectionId: section.id,
+                            title: section.title,
+                          })
+                        }
+                        aria-label={`删除${section.title}`}
+                        title="删除卡片"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>}
+                    </div>
+                  </header>
+
+                  {section.shortcuts.length > 0 ? (
+                    <div
+                      className={`shortcut-grid${shortcutDropTarget?.groupId === groupId && shortcutDropTarget.sectionId === section.id && shortcutDropTarget.shortcutId === null ? ' is-drop-target' : ''}`}
+                      onDragOver={(event) => {
+                        if (!draggedShortcut) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        event.dataTransfer.dropEffect = 'move';
+                        setShortcutDropTarget({
+                          groupId,
+                          sectionId: section.id,
+                          shortcutId: null,
+                          position: 'after',
+                        });
+                      }}
+                      onDrop={(event) => {
+                        if (!draggedShortcut) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        moveShortcut();
+                      }}
+                    >
+                      {pageShortcuts.map((shortcut) => {
+                        const shortcutDropPosition =
+                          shortcutDropTarget?.groupId === groupId &&
+                          shortcutDropTarget.sectionId === section.id &&
+                          shortcutDropTarget.shortcutId === shortcut.id
+                            ? shortcutDropTarget.position
+                            : null;
+                        return (
+                          <div
+                            className={`shortcut-tile-wrap${draggedShortcut?.shortcutId === shortcut.id ? ' is-dragging' : ''}${shortcutDropPosition ? ` drop-${shortcutDropPosition}` : ''}`}
+                            key={shortcut.id}
+                            onDragOver={(event) => {
+                              if (!draggedShortcut) return;
+                              event.preventDefault();
+                              event.stopPropagation();
+                              event.dataTransfer.dropEffect = 'move';
+                              const bounds = event.currentTarget.getBoundingClientRect();
+                              const position =
+                                event.clientX < bounds.left + bounds.width / 2
+                                  ? 'before'
+                                  : 'after';
+                              setShortcutDropTarget({
+                                groupId,
+                                sectionId: section.id,
+                                shortcutId: shortcut.id,
+                                position,
+                              });
+                            }}
+                            onDrop={(event) => {
+                              if (!draggedShortcut) return;
+                              event.preventDefault();
+                              event.stopPropagation();
+                              moveShortcut();
+                            }}
+                              onContextMenu={(event) => {
+                                if (!isEditMode) return;
+                                event.preventDefault();
+                              setConfirmDialog({
+                                kind: 'shortcut',
+                                groupId,
+                                sectionId: section.id,
+                                shortcutId: shortcut.id,
+                                title: shortcut.title,
+                              });
+                            }}
+                          >
+                            <a
+                              className="shortcut-tile"
+                              href={shortcut.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              draggable={isEditMode}
+                              aria-label={`${shortcut.title}，地址：${shortcut.url}`}
+                              aria-describedby={
+                                shortcutTooltip?.shortcutId === shortcut.id
+                                  ? 'shortcut-address-tooltip'
+                                  : undefined
+                              }
+                              onMouseEnter={(event) =>
+                                showShortcutTooltip(event.currentTarget, shortcut.id, shortcut.url)
+                              }
+                              onMouseLeave={() => setShortcutTooltip(null)}
+                              onFocus={(event) =>
+                                showShortcutTooltip(event.currentTarget, shortcut.id, shortcut.url)
+                              }
+                              onBlur={() => setShortcutTooltip(null)}
+                              onDragStart={(event) => {
+                                if (!isEditMode) return;
+                                event.dataTransfer.effectAllowed = 'move';
+                                event.dataTransfer.setData('text/plain', shortcut.id);
+                                setShortcutTooltip(null);
+                                setDraggedShortcut({
+                                  groupId,
+                                  sectionId: section.id,
+                                  shortcutId: shortcut.id,
+                                });
+                              }}
+                              onDragEnd={() => {
+                                setDraggedShortcut(null);
+                                setShortcutDropTarget(null);
+                              }}
+                            >
+                              <span className="shortcut-icon" style={{ color: shortcut.tone }}>
+                                <ShortcutVisual shortcut={shortcut} />
+                              </span>
+                              <span>{shortcut.title}</span>
+                            </a>
+                            {isEditMode && <button
+                              type="button"
+                              className="shortcut-edit-button"
+                              aria-label={`编辑${shortcut.title}`}
+                              title="编辑快捷入口"
+                              onClick={() =>
+                                setShortcutDialog({
+                                  mode: 'edit',
+                                  groupId,
+                                  sectionId: section.id,
+                                  shortcut,
+                                })
+                              }
+                            >
+                              <Pencil size={14} />
+                            </button>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    isEditMode ? <button
+                      type="button"
+                      className={`empty-section${shortcutDropTarget?.groupId === groupId && shortcutDropTarget.sectionId === section.id ? ' is-shortcut-drop-target' : ''}`}
+                      onDragOver={(event) => {
+                        if (!draggedShortcut) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        event.dataTransfer.dropEffect = 'move';
+                        setShortcutDropTarget({
+                          groupId,
+                          sectionId: section.id,
+                          shortcutId: null,
+                          position: 'after',
+                        });
+                      }}
+                      onDrop={(event) => {
+                        if (!draggedShortcut) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        moveShortcut();
+                      }}
+                      onClick={() =>
+                        setShortcutDialog({
+                          mode: 'add',
+                          groupId,
+                          sectionId: section.id,
+                        })
+                      }
+                    >
+                      <Plus size={17} /> 添加第一个快捷入口
+                    </button> : <div className="empty-section is-readonly">暂无快捷入口</div>
+                  )}
+                </section>
+                );
+              })}
             </div>
           ))}
         </div>
@@ -1119,7 +1104,6 @@ function App() {
           role="tooltip"
           style={{ left: shortcutTooltip.left, top: shortcutTooltip.top }}
         >
-          <strong className="shortcut-tooltip-title">{shortcutTooltip.title}</strong>
           <span className="shortcut-tooltip-url">{shortcutTooltip.url}</span>
         </div>
       )}

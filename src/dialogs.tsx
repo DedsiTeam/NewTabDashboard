@@ -428,7 +428,7 @@ export function BackupDialog({
           <AlertTriangle size={21} />
           <div>
             <strong>确定恢复“{pendingImportFile.name}”吗？</strong>
-            <p>当前姓名、卡片、快捷入口和待办清单将被备份文件替换。</p>
+            <p>当前姓名、卡片和快捷入口将被备份文件替换。</p>
           </div>
           <div className="backup-confirm-actions">
             <button type="button" onClick={() => setPendingImportFile(null)} disabled={isImporting}>

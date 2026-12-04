@@ -779,15 +779,13 @@ button {
   transform: translateX(-50%);
 }
 
-.shortcut-tooltip-title,
 .shortcut-tooltip-url {
   display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  color: rgba(255, 255, 255, .86);
 }
-.shortcut-tooltip-title { font-size: 13px; font-weight: 600; }
-.shortcut-tooltip-url { color: rgba(255, 255, 255, .78); }
 
 .shortcut-tooltip.is-above {
   transform: translate(-50%, -100%);
@@ -2230,8 +2228,7 @@ html, body, #root, .app-shell { max-width: 100%; overflow-x: clip; }
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 480px);
-  column-gap: clamp(32px, 8vw, 160px);
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   grid-template-rows: minmax(0, 1fr);
   padding: 15dvh clamp(8px, 4vw, 64px) 16px;
@@ -2321,86 +2318,18 @@ html, body, #root, .app-shell { max-width: 100%; overflow-x: clip; }
 .favorite-choice small { color: rgba(255,255,255,.55); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .favorites-picker-empty { padding: 24px 0; text-align: center; color: rgba(255,255,255,.65); font-size: 13px; }
 .favorites-actions button:focus-visible, .favorite-remove:focus-visible { outline: 2px solid #c1c9f1; outline-offset: 3px; }
-.todo-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-  color: #fff;
-  text-shadow: 0 1px 5px rgba(0,0,0,.5);
-}
-.todo-create { flex-shrink: 0; margin: 0 24px 18px; padding: 12px; border: 1px solid rgba(255,255,255,.25); border-radius: 10px; background: rgba(15,23,42,.2); }
-.todo-input-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.todo-create textarea, .todo-edit textarea { display: block; width: 100%; resize: vertical; min-height: 50px; max-height: 180px; padding: 0; border: 0; outline: 0; font: inherit; font-size: 14px; line-height: 1.6; color: #fff; background: transparent; }
-.todo-create:focus-within { border-color: #c1c9f1; box-shadow: 0 0 0 2px rgba(193,201,241,.15); }
-.todo-create textarea::placeholder { color: rgba(255,255,255,.7); }
-.todo-create-footer, .todo-item-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.todo-create-footer { margin-top: 12px; }
-.todo-create-footer > span { font-size: 10px; color: rgba(255,255,255,.65); }
-.todo-panel button { cursor: pointer; font: inherit; }
-.todo-add { display: flex; align-items: center; gap: 4px; padding: 7px 10px; border: 0; border-radius: 7px; color: #172036; background: #c1c9f1; font-size: 12px !important; }
-.todo-panel button:disabled { opacity: .4; cursor: default; }
-.todo-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
-.todo-list ul { margin: 0; padding: 0 24px 8px; list-style: none; }
-.todo-item { padding: 17px 0; border-top: 1px solid rgba(255,255,255,.12); }
-.todo-content { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; max-height: 4.8em; overflow: hidden; text-overflow: ellipsis; text-shadow: none; margin: 0 0 12px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.todo-item time { white-space: nowrap; color: rgba(255,255,255,.7); font-size: 11px; }
-.todo-item-actions { display: flex; gap: 3px; }
-.todo-item-actions button { display: grid; place-items: center; padding: 6px; border: 0; border-radius: 6px; color: rgba(255,255,255,.65); background: transparent; }
-.todo-item-actions button:hover { color: #fff; background: rgba(255,255,255,.12); }
-.todo-item-actions button:last-child:hover { color: #fda4af; }
-.todo-edit textarea { padding: 8px; border: 1px solid rgba(193,201,241,.7); border-radius: 7px; background: rgba(0,0,0,.12); }
-.todo-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
-.todo-edit-actions button { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; background: rgba(255,255,255,.08); color: #fff; font-size: 12px; }
 @media (max-width: 900px) {
-  .simple-dashboard { column-gap: 24px; padding: 15dvh 8px 16px; grid-template-columns: minmax(0, 1fr) minmax(300px, .9fr); }
+  .simple-dashboard { padding: 15dvh 8px 16px; }
   .simple-link-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
-  .simple-dashboard { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 15dvh 0 16px; }
+  .simple-dashboard { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 15dvh 0 16px; }
   .simple-start { padding: 0 16px; }
   .simple-start .clock-block > strong { font-size: 40px; }
   .simple-start .clock-block, .simple-shortcut-search { margin-bottom: 24px; }
-  .todo-create { margin: 0 16px 8px; padding: 8px; }
-  .todo-create-footer { margin-top: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .simple-link { transition: none; }
-}
-
-.todo-copy-toast {
-  position: fixed;
-  top: 24px;
-  left: 50%;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: calc(100vw - 32px);
-  padding: 12px 18px;
-  border: 1px solid rgba(255,255,255,.28);
-  border-radius: 10px;
-  color: #fff;
-  background: rgba(27,33,43,.85);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  box-shadow: 0 8px 28px rgba(0,0,0,.2);
-  font-size: 14px;
-  transform: translateX(-50%);
-  pointer-events: none;
-  animation: todo-toast-in 180ms ease-out;
-}
-@keyframes todo-toast-in {
-  from { opacity: 0; transform: translate(-50%, -8px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .todo-copy-toast { animation: none; }
-}
-@media (max-width: 400px) {
-  .todo-item-footer { flex-wrap: wrap; }
-  .todo-item-actions { margin-left: auto; }
 }
 
 /* Shared modal surfaces, including the global search dialog. */
@@ -2559,27 +2488,6 @@ html, body, #root, .app-shell { max-width: 100%; overflow-x: clip; }
 
 .top-actions .view-mode-toggle, .top-actions .wallpaper-button { flex-shrink: 0; }
 
-
-
-
-.todo-create-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.todo-color-control {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.todo-color-control:hover { background: rgba(255,255,255,.12); }
-.todo-color-control:focus-within { outline: 2px solid #c1c9f1; outline-offset: 2px; }
-.todo-color-control input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
-.todo-color-control:has(input:disabled) { opacity: .4; cursor: default; }
-.todo-create-footer { flex-wrap: wrap; }
-.todo-create-actions { margin-left: auto; }
-
 /* The viewport owns the height; the content receives the remaining space. */
 html, body, #root { height: 100%; min-height: 0; overflow: hidden; }
 .app-shell, .app-shell.is-simple-view {
@@ -2689,9 +2597,6 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; }
   grid-auto-columns: 80px;
   align-content: start;
 }
-.todo-list { overflow-x: auto; overflow-y: hidden; }
-.todo-list ul { height: 100%; display: flex; flex-flow: column wrap; align-content: flex-start; gap: 0 16px; }
-.todo-list .todo-item { flex: 0 0 auto; width: 100%; max-height: 100%; overflow: hidden; }
 @media (max-width: 900px) {
   .topbar .clock-greeting { display: none; }
 }
@@ -2726,13 +2631,11 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; }
 
 /* A compact, centered workspace for the simple view. */
 .app-shell > .simple-dashboard {
-  max-width: 1280px;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  max-width: 900px;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  column-gap: 48px;
 }
-.simple-dashboard > .simple-start,
-.simple-dashboard > .todo-panel {
+.simple-dashboard > .simple-start {
   margin-top: clamp(24px, 9dvh, 112px);
 }
 .simple-dashboard .simple-start { padding: 0; }
@@ -2755,22 +2658,11 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; }
   padding: 4px 0;
 }
 .simple-dashboard .favorites-heading { margin-bottom: 12px; }
-.simple-dashboard .todo-panel {
-  padding: 0;
-}
-.simple-dashboard .todo-create { margin: 0 0 16px; background: rgba(15,23,42,.15); }
-.simple-dashboard .todo-list ul { padding-inline: 0; }
 @media (max-width: 900px) {
-  .app-shell > .simple-dashboard { grid-template-columns: minmax(0, 1fr) 300px; column-gap: 24px; }
   .simple-start .clock-block { flex-direction: column; align-items: flex-start; gap: 12px; }
 }
 @media (max-width: 680px) {
-  .app-shell > .simple-dashboard {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 20px;
-  }
-  .simple-dashboard > .simple-start, .simple-dashboard > .todo-panel { margin-top: 0; }
+  .simple-dashboard > .simple-start { margin-top: 0; }
   .simple-start .clock-block { flex-direction: row; align-items: center; gap: 16px; margin-bottom: 16px; }
   .simple-start .clock-block > strong { font-size: 40px; }
   .simple-start .clock-details p { font-size: 12px; }
@@ -2778,7 +2670,205 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; }
   .simple-shortcut-search { margin-bottom: 16px; }
 }
 @media (max-height: 650px) {
-  .simple-dashboard > .simple-start, .simple-dashboard > .todo-panel { margin-top: 0; }
+  .simple-dashboard > .simple-start { margin-top: 0; }
   .simple-start .clock-block, .simple-shortcut-search { margin-bottom: 12px; }
   .simple-start .clock-block > strong { font-size: 40px; }
+}
+
+/* Single-screen Weighted Bento Grid (no X/Y scrollbars). */
+.app-shell > .dashboard-region {
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  padding: 16px;
+}
+.dashboard-region .group-rail {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0;
+  overflow: hidden;
+}
+.dashboard-region .group-rail.is-position-editing {
+  padding-bottom: 0;
+}
+.dashboard-region .group-rail:has(> .empty-dashboard) {
+  align-items: center;
+  justify-content: center;
+}
+.bento-row {
+  display: flex;
+  gap: 14px;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.group-rail .shortcut-section {
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .02)), rgba(15, 23, 42, .12);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .12), inset 0 1px 0 rgba(255, 255, 255, .22);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms cubic-bezier(.2,.8,.2,1), opacity 180ms ease;
+}
+.group-rail .shortcut-section:hover {
+  border-color: rgba(255, 255, 255, .36);
+}
+.group-rail .shortcut-section.is-card-drop-target {
+  border-color: #c1c9f1;
+  box-shadow: 0 0 0 2px rgba(193, 201, 241, .5), 0 14px 36px rgba(0, 0, 0, .34);
+}
+.group-rail .section-header {
+  height: 42px;
+  min-height: 42px;
+  flex-shrink: 0;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, .14);
+}
+.group-rail .section-title-row {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.group-rail .section-header h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .38);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.section-count {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, .85);
+  background: rgba(255, 255, 255, .15);
+  font-variant-numeric: tabular-nums;
+}
+.section-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.section-header-right .card-page-controls {
+  height: 24px;
+  gap: 4px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, .82);
+  font-variant-numeric: tabular-nums;
+}
+.section-header-right .card-page-controls button {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .1);
+}
+.section-header-right .card-page-controls button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .2);
+}
+.group-rail .shortcut-grid {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--bento-cols, 4), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--bento-rows, 2), var(--bento-row-height, 84px));
+  align-content: start;
+  justify-content: start;
+  gap: 8px;
+  padding: 10px 12px;
+  overflow: hidden;
+}
+.group-rail .shortcut-tile-wrap {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.group-rail .shortcut-tile {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 6px;
+  gap: 7px;
+  border-radius: 13px;
+  border: 1px solid transparent;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+.group-rail .shortcut-tile:hover,
+.group-rail .shortcut-tile:focus-visible {
+  border-color: rgba(255, 255, 255, .32);
+  background: rgba(255, 255, 255, .18);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, .16);
+}
+.group-rail .shortcut-icon {
+  width: clamp(32px, 4.4vh, 42px);
+  height: clamp(32px, 4.4vh, 42px);
+  border-radius: 12px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, .95);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, .18);
+}
+.group-rail .shortcut-favicon {
+  width: clamp(18px, 2.6vh, 25px);
+  height: clamp(18px, 2.6vh, 25px);
+}
+.group-rail .shortcut-tile > span:last-child {
+  max-width: 100%;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group-rail .empty-section {
+  flex: 1;
+  min-height: 0;
+  margin: 12px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 900px) {
+  .app-shell > .dashboard-region { padding: 12px; }
+  .bento-row, .dashboard-region .group-rail { gap: 10px; }
 }
