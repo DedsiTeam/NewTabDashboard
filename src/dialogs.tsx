@@ -366,6 +366,9 @@ export function BackupDialog({
       contentClassName="backup-dialog"
       onOpenChange={(next) => !next && onClose()}
     >
+      <p className="backup-note" role="note">
+        卸载扩展会清空当前浏览器中的本地数据，包括卡片、快捷入口和姓名。建议先下载完整备份。
+      </p>
       <div className="backup-options">
         <section className="backup-section">
           <div className="backup-section-heading">
@@ -403,7 +406,7 @@ export function BackupDialog({
               <span className="backup-option-icon"><Download size={22} /></span>
               <span>
                 <strong>下载完整备份</strong>
-                <small>将当前全部数据保存为 JSON 文件</small>
+                <small>卸载扩展前请先导出，避免本地数据被清空</small>
               </span>
             </button>
 

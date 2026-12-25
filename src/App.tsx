@@ -1,5 +1,6 @@
 import {
   Check,
+  Copy,
   Database,
   GripVertical,
   LayoutGrid,
@@ -7,6 +8,7 @@ import {
   Pencil,
   Plus,
   Settings2,
+  Star,
   Trash2,
   UserRound,
   X,
@@ -80,6 +82,13 @@ type ShortcutDropTarget = DraggedSection & {
 };
 type ShortcutTooltip = {
   anchor: HTMLElement;
+  shortcut: Shortcut;
+};
+type ShortcutMenu = {
+  x: number;
+  y: number;
+  groupId: string;
+  sectionId: string;
   shortcut: Shortcut;
 };
 
@@ -159,6 +168,8 @@ function App() {
   const [draggedShortcut, setDraggedShortcut] = useState<DraggedShortcut | null>(null);
   const [shortcutDropTarget, setShortcutDropTarget] = useState<ShortcutDropTarget | null>(null);
   const [shortcutTooltip, setShortcutTooltip] = useState<ShortcutTooltip | null>(null);
+  const [shortcutMenu, setShortcutMenu] = useState<ShortcutMenu | null>(null);
+  const shortcutMenuRef = useRef<HTMLDivElement>(null);
   const cardDragRef = useRef<{
     source: DraggedSection;
     startX: number;
@@ -271,6 +282,44 @@ function App() {
     setShortcutTooltip(null);
   }
 
+  function locateShortcut(shortcutId: string) {
+    for (const group of groups) {
+      for (const section of group.sections) {
+        if (section.shortcuts.some((item) => item.id === shortcutId)) {
+          return { groupId: group.id, sectionId: section.id };
+        }
+      }
+    }
+    return null;
+  }
+
+  function openShortcutMenu(
+    event: React.MouseEvent,
+    groupId: string,
+    sectionId: string,
+    shortcut: Shortcut,
+  ) {
+    event.preventDefault();
+    event.stopPropagation();
+    setShortcutTooltip(null);
+    setShortcutMenu({
+      x: event.clientX,
+      y: event.clientY,
+      groupId,
+      sectionId,
+      shortcut,
+    });
+  }
+
+  async function copyShortcutUrl(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Clipboard access can fail outside a secure context.
+    }
+    setShortcutMenu(null);
+  }
+
   function moveSection(source: DraggedSection, targetSectionId: string) {
     if (source.sectionId === targetSectionId) return;
     commitWithAnimation(() => {
@@ -368,6 +417,37 @@ function App() {
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
   }, [shortcutTooltip]);
+
+  useLayoutEffect(() => {
+    const menu = shortcutMenuRef.current;
+    if (!shortcutMenu || !menu) return;
+    const { width, height } = menu.getBoundingClientRect();
+    const left = Math.min(shortcutMenu.x, window.innerWidth - width - 8);
+    const top = Math.min(shortcutMenu.y, window.innerHeight - height - 8);
+    menu.style.left = `${Math.max(8, left)}px`;
+    menu.style.top = `${Math.max(8, top)}px`;
+  }, [shortcutMenu]);
+
+  useEffect(() => {
+    if (!shortcutMenu) return;
+    const closeMenu = () => setShortcutMenu(null);
+    const onPointerDown = (event: PointerEvent) => {
+      if (!shortcutMenuRef.current?.contains(event.target as Node)) closeMenu();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMenu();
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', closeMenu);
+    window.addEventListener('scroll', closeMenu, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', closeMenu);
+      window.removeEventListener('scroll', closeMenu, true);
+    };
+  }, [shortcutMenu]);
 
   function saveName(title: string) {
     if (!nameDialog) return;
@@ -657,9 +737,14 @@ function App() {
                   setDraggedFavoriteId(null);
                   setFavoriteDropTarget(null);
                   favoriteHoverRef.current = null;
-                }}><a className="simple-link" href={shortcut.url} target="_blank" rel="noreferrer"
+                }}><a className="simple-link" href={shortcut.url} rel="noreferrer"
                 draggable={editingFavorites}
                 onClick={(event) => { if (editingFavorites) event.preventDefault(); }}
+                onContextMenu={(event) => {
+                  const location = locateShortcut(shortcut.id);
+                  if (!location) return;
+                  openShortcutMenu(event, location.groupId, location.sectionId, shortcut);
+                }}
                 onDragStart={(event) => {
                   if (!editingFavorites) return;
                   event.dataTransfer.effectAllowed = 'move';
@@ -917,23 +1002,15 @@ function App() {
                               moveShortcut();
                             }}
                               onContextMenu={(event) => {
-                                if (!isEditMode) return;
-                                event.preventDefault();
-                              setConfirmDialog({
-                                kind: 'shortcut',
-                                groupId,
-                                sectionId: section.id,
-                                shortcutId: shortcut.id,
-                                title: shortcut.title,
-                              });
-                            }}
+                                openShortcutMenu(event, groupId, section.id, shortcut);
+                              }}
                           >
                             <a
                               className="shortcut-tile"
                               href={shortcut.url}
-                              target="_blank"
                               rel="noreferrer"
                               draggable={isEditMode}
+                              onClick={(event) => { if (isEditMode) event.preventDefault(); }}
                               aria-label={`${shortcut.title}，地址：${shortcut.url}`}
                               aria-describedby={
                                 shortcutTooltip?.shortcut.id === shortcut.id
@@ -1047,6 +1124,70 @@ function App() {
         >
           <strong aria-hidden="true">{shortcutTooltip.shortcut.title}</strong>
           <span className="shortcut-tooltip-url">{shortcutTooltip.shortcut.url}</span>
+        </div>
+      )}
+
+      {shortcutMenu && (
+        <div
+          ref={shortcutMenuRef}
+          className="shortcut-context-menu"
+          role="menu"
+          aria-label={`${shortcutMenu.shortcut.title}操作`}
+          style={{ left: shortcutMenu.x, top: shortcutMenu.y }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setShortcutDialog({
+                mode: 'edit',
+                groupId: shortcutMenu.groupId,
+                sectionId: shortcutMenu.sectionId,
+                shortcut: shortcutMenu.shortcut,
+              });
+              setShortcutMenu(null);
+            }}
+          >
+            <Pencil size={15} />
+            编辑
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              toggleFavorite(shortcutMenu.shortcut.id);
+              setShortcutMenu(null);
+            }}
+          >
+            <Star size={15} />
+            {favoriteShortcutIds.includes(shortcutMenu.shortcut.id) ? '从常用移除' : '加入常用'}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => void copyShortcutUrl(shortcutMenu.shortcut.url)}
+          >
+            <Copy size={15} />
+            复制地址
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="is-danger"
+            onClick={() => {
+              setConfirmDialog({
+                kind: 'shortcut',
+                groupId: shortcutMenu.groupId,
+                sectionId: shortcutMenu.sectionId,
+                shortcutId: shortcutMenu.shortcut.id,
+                title: shortcutMenu.shortcut.title,
+              });
+              setShortcutMenu(null);
+            }}
+          >
+            <Trash2 size={15} />
+            删除
+          </button>
         </div>
       )}
 
