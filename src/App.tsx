@@ -802,7 +802,6 @@ function App() {
                         </button>
                       )}
                       <h2>{section.title}</h2>
-                      <span className="section-count">{section.shortcuts.length}</span>
                     </div>
                     <div className="section-header-right">
                       {pageCount > 1 && <nav className="card-page-controls" aria-label={`${section.title}入口翻页`}>
