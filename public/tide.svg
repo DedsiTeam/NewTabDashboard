@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x2=".85" y2=".7">
+      <stop stop-color="#91edea"/><stop offset=".36" stop-color="#358bdd"/>
+      <stop offset=".68" stop-color="#5858cf"/><stop offset="1" stop-color="#ffb9c6"/>
+    </linearGradient>
+    <radialGradient id="sun">
+      <stop stop-color="#fff1d9"/><stop offset=".42" stop-color="#ffaebc"/><stop offset="1" stop-color="#ea91ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="swell" x1=".12" y1=".15" x2=".55" y2=".76">
+      <stop stop-color="#b4ffff"/><stop offset=".19" stop-color="#41c3fa"/>
+      <stop offset=".45" stop-color="#0e67e0"/><stop offset=".74" stop-color="#17369e"/><stop offset="1" stop-color="#897dff"/>
+    </linearGradient>
+    <linearGradient id="crest" x1=".15" y1=".8" x2=".95" y2=".24">
+      <stop stop-color="#2f48cf"/><stop offset=".36" stop-color="#6482ff"/>
+      <stop offset=".59" stop-color="#c0b5ff"/><stop offset=".74" stop-color="#ffe5ef"/>
+      <stop offset=".87" stop-color="#fda7bc"/><stop offset="1" stop-color="#ffcfb6"/>
+    </linearGradient>
+    <linearGradient id="deep" x1=".7" y1=".12" x2=".89" y2=".89">
+      <stop stop-color="#f7cdff"/><stop offset=".18" stop-color="#9e8fff"/>
+      <stop offset=".48" stop-color="#444dd8"/><stop offset=".81" stop-color="#132893"/><stop offset="1" stop-color="#167ad7"/>
+    </linearGradient>
+    <linearGradient id="surf" x1=".33" y1=".1" x2=".22" y2=".95">
+      <stop stop-color="#bcffff"/><stop offset=".16" stop-color="#45e8ff"/><stop offset=".52" stop-color="#178aea"/><stop offset="1" stop-color="#2638bd"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="22"/></filter>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1600V1000H0Z"/>
+  <ellipse cx="1580" cy="160" rx="690" ry="690" fill="url(#sun)"/>
+  <path fill="url(#swell)" d="M-10 110C490 190 490 955 1610 650V1010H-10Z"/>
+  <path fill="none" stroke="#8bffff" stroke-width="35" filter="url(#soft)" d="M-10 125C490 205 490 970 1610 665"/>
+  <path fill="url(#crest)" d="M-10 790C950 970 1010 230 1610 180V1010H-10Z"/>
+  <path fill="url(#deep)" d="M-10 885C1010 975 1130 250 1610 180V1010H-10Z"/>
+  <path fill="none" stroke="#fff" stroke-width="18" filter="url(#soft)" d="M260 885C1010 860 1130 250 1610 180"/>
+  <path fill="url(#surf)" d="M-10 504C480 426 900 1120 1610 774V1010H-10Z"/>
+  <path fill="none" stroke="#cdffff" stroke-width="3" d="M-10 504C480 426 900 1120 1610 774"/>
+  <path fill="url(#swell)" opacity=".76" d="M-10 554C450 414 940 1200 1610 806V1010H-10Z"/>
+  <path fill="url(#surf)" opacity=".72" d="M-10 960C530 810 740 1150 1610 545V1010H-10Z"/>
+</svg>

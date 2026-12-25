@@ -288,7 +288,7 @@ button {
 
 .empty-dashboard {
   width: min(520px, 100%);
-  flex: 0 1 520px;
+  flex: 0 1 auto;
   margin: auto;
   padding: 48px 36px;
   border: 1px dashed color-mix(in srgb, var(--brand), white 58%);
@@ -756,6 +756,8 @@ button {
 
 .shortcut-tooltip {
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: 50;
   width: max-content;
   max-width: min(440px, calc(100vw - 32px));
@@ -767,7 +769,7 @@ button {
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 10px;
   color: #fff;
-  background: rgba(30, 35, 43, 0.48);
+  background: rgba(19, 29, 54, 0.8);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
   backdrop-filter: blur(18px) saturate(140%);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -776,7 +778,12 @@ button {
   line-height: 1.45;
   overflow-wrap: anywhere;
   pointer-events: none;
-  transform: translateX(-50%);
+}
+
+.shortcut-tooltip strong {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: normal;
 }
 
 .shortcut-tooltip-url {
@@ -785,10 +792,6 @@ button {
   white-space: nowrap;
   text-overflow: ellipsis;
   color: rgba(255, 255, 255, .86);
-}
-
-.shortcut-tooltip.is-above {
-  transform: translate(-50%, -100%);
 }
 
 .dialog-overlay {
@@ -2118,34 +2121,13 @@ html, body, #root { min-height: 100%; height: auto; overflow: auto; }
   max-width: 100%;
 }
 
-/* Keep the random photo visible and shade only the clock side for contrast. */
 .app-shell {
-  background-color: #dfe7ef;
-  background-image:
-    linear-gradient(90deg, rgba(15, 23, 42, .48), rgba(15, 23, 42, .08) 65%),
-    var(--wallpaper-image, url('https://picsum.photos/1920/1080'));
   background-position: center;
   background-size: cover;
   background-attachment: fixed;
   background-repeat: no-repeat;
 }
 .topbar { min-height: 0; margin-bottom: 1rem; align-items: center; }
-.wallpaper-spinner { animation: wallpaper-spin 1s linear infinite; }
-.wallpaper-error {
-  position: fixed;
-  top: 72px;
-  right: 1rem;
-  z-index: 10;
-  padding: 10px 14px;
-  border-radius: 10px;
-  color: #fff;
-  background: rgba(30, 38, 52, .95);
-  font-size: 13px;
-}
-@keyframes wallpaper-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .wallpaper-spinner { animation: none; }
-}
 .clock-block {
   flex-direction: row;
   align-items: center;
@@ -2245,27 +2227,6 @@ html, body, #root, .app-shell { max-width: 100%; overflow-x: clip; }
 .simple-start .clock-block > strong { font-size: 48px; line-height: 1; letter-spacing: -2px; }
 .simple-start .clock-details { min-width: 0; gap: 8px; white-space: normal; overflow-wrap: anywhere; }
 .simple-start .clock-details p { font-size: 15px; font-weight: 500; }
-.simple-shortcut-search {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  margin-bottom: clamp(36px, 4vh, 48px);
-  padding: 0 12px;
-  border: 1px solid rgba(255,255,255,.25);
-  border-radius: 10px;
-  color: rgba(255,255,255,.8);
-  background: rgba(15,23,42,.2);
-  backdrop-filter: blur(12px);
-}
-.simple-shortcut-search:focus-within { border-color: #c1c9f1; box-shadow: 0 0 0 2px rgba(193,201,241,.15); }
-.simple-shortcut-search input { width: 100%; min-width: 0; padding: 10px 0; border: 0; outline: 0; color: #fff; background: transparent; font-size: 14px; }
-.simple-shortcut-search input::placeholder { color: rgba(255,255,255,.7); }
-.simple-shortcut-search input::-webkit-search-cancel-button { display: none; }
-.simple-shortcut-search button { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; color: inherit; background: transparent; cursor: pointer; }
-.simple-shortcut-search button:hover { color: #fff; background: rgba(255,255,255,.12); }
-.simple-search-empty { margin: 0; padding: 24px 12px; text-align: center; color: rgba(255,255,255,.8); font-size: 14px; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
 .simple-shortcuts {
   min-height: 0;
   max-height: 580px;
@@ -2279,7 +2240,6 @@ html, body, #root, .app-shell { max-width: 100%; overflow-x: clip; }
   align-content: start;
   gap: 24px;
 }
-.simple-link-group h2 { margin: 0 0 10px; color: rgba(255,255,255,.8); font-size: 12px; font-weight: 600; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
 .simple-link-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 12px; }
 .simple-link { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 4px; border: 1px solid transparent; border-radius: 10px; color: #fff; text-decoration: none; transition: background 160ms ease, transform 160ms ease; }
 .simple-link:hover, .simple-link:focus-visible { background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.25); transform: translateY(-2px); }
@@ -2288,7 +2248,6 @@ html, body, #root, .app-shell { max-width: 100%; overflow-x: clip; }
 .simple-first-card { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 10px; border: 1px dashed rgba(255,255,255,.4); color: #fff; background: rgba(0,0,0,.2); cursor: pointer; }
 .simple-start > .simple-link-group { display: flex; flex-direction: column; min-height: 0; }
 .favorites-heading { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.favorites-heading h2 { margin: 0; font-size: 14px; }
 .favorites-actions { display: flex; gap: 8px; }
 .favorites-actions button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; border: 1px solid rgba(255,255,255,.22); border-radius: 7px; color: #fff; background: rgba(255,255,255,.08); cursor: pointer; font-size: 12px; }
 .favorites-actions button:hover { background: rgba(255,255,255,.18); }
@@ -2326,7 +2285,7 @@ html, body, #root, .app-shell { max-width: 100%; overflow-x: clip; }
   .simple-dashboard { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 15dvh 0 16px; }
   .simple-start { padding: 0 16px; }
   .simple-start .clock-block > strong { font-size: 40px; }
-  .simple-start .clock-block, .simple-shortcut-search { margin-bottom: 24px; }
+  .simple-start .clock-block { margin-bottom: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .simple-link { transition: none; }
@@ -2428,14 +2387,6 @@ html, body, #root, .app-shell { max-width: 100%; overflow-x: clip; }
   .dialog-content .backup-section-heading { flex-direction: column; gap: 4px; }
 }
 
-/* Frosted controls share the dialog's translucent surface. */
-.dialog-content button,
-.dialog-content .backup-option,
-.global-search-dialog button {
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  backdrop-filter: blur(12px) saturate(140%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 3px 10px rgba(0,0,0,.06);
-}
 .dialog-content .secondary-button,
 .dialog-content .dialog-close,
 .dialog-content .backup-option { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.24); }
@@ -2486,7 +2437,7 @@ html, body, #root, .app-shell { max-width: 100%; overflow-x: clip; }
   .top-actions button { transition: none; }
 }
 
-.top-actions .view-mode-toggle, .top-actions .wallpaper-button { flex-shrink: 0; }
+.top-actions .view-mode-toggle { flex-shrink: 0; }
 
 /* The viewport owns the height; the content receives the remaining space. */
 html, body, #root { height: 100%; min-height: 0; overflow: hidden; }
@@ -2604,7 +2555,6 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; }
   .topbar .clock-details { display: none; }
 }
 
-/* Date and time stay on the left; menu controls stay visible on the right. */
 .topbar .menu-clock {
   display: flex;
   align-items: center;
@@ -2648,7 +2598,6 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; }
 .simple-start .clock-details { gap: 6px; }
 .simple-start .clock-details p { font-size: 14px; }
 .simple-start .clock-greeting { font-size: 12px; line-height: 1.6; }
-.simple-shortcut-search { min-height: 46px; margin-bottom: 28px; }
 .simple-shortcuts .simple-link-grid {
   height: auto;
   min-height: 96px;
@@ -2667,11 +2616,10 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; }
   .simple-start .clock-block > strong { font-size: 40px; }
   .simple-start .clock-details p { font-size: 12px; }
   .simple-start .clock-greeting { display: none; }
-  .simple-shortcut-search { margin-bottom: 16px; }
 }
 @media (max-height: 650px) {
   .simple-dashboard > .simple-start { margin-top: 0; }
-  .simple-start .clock-block, .simple-shortcut-search { margin-bottom: 12px; }
+  .simple-start .clock-block { margin-bottom: 12px; }
   .simple-start .clock-block > strong { font-size: 40px; }
 }
 
@@ -2814,11 +2762,15 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; }
   min-height: 0;
 }
 .group-rail .shortcut-tile {
+  /* Reserve a full label line before sizing the icon in dense rows. */
+  --label-height: 18px;
+  --tile-gap: clamp(3px, var(--bento-row-height, 84px) - 64px, 7px);
+  --icon-size: min(clamp(32px, 4.4vh, 42px), var(--bento-row-height, 84px) - var(--label-height) - var(--tile-gap) - 6px);
   width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 8px 6px;
-  gap: 7px;
+  padding: 2px 6px;
+  gap: var(--tile-gap);
   border-radius: 13px;
   border: 1px solid transparent;
   background: transparent;
@@ -2837,22 +2789,23 @@ html, body, #root { height: 100%; min-height: 0; overflow: hidden; }
   box-shadow: 0 8px 20px rgba(15, 23, 42, .16);
 }
 .group-rail .shortcut-icon {
-  width: clamp(32px, 4.4vh, 42px);
-  height: clamp(32px, 4.4vh, 42px);
+  width: var(--icon-size);
+  height: var(--icon-size);
   border-radius: 12px;
   flex-shrink: 0;
   background: rgba(255, 255, 255, .95);
   box-shadow: 0 4px 12px rgba(15, 23, 42, .18);
 }
 .group-rail .shortcut-favicon {
-  width: clamp(18px, 2.6vh, 25px);
-  height: clamp(18px, 2.6vh, 25px);
+  width: min(65%, clamp(18px, 2.6vh, 25px));
+  height: min(65%, clamp(18px, 2.6vh, 25px));
 }
 .group-rail .shortcut-tile > span:last-child {
+  flex: none;
   max-width: 100%;
   font-size: 12.5px;
   font-weight: 500;
-  line-height: 1.25;
+  line-height: var(--label-height);
   color: #fff;
   text-shadow: 0 1px 4px rgba(0, 0, 0, .45);
   white-space: nowrap;

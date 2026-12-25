@@ -2,13 +2,10 @@ import {
   Check,
   Database,
   GripVertical,
-  ImagePlus,
   LayoutGrid,
   PanelRight,
-  LoaderCircle,
   Pencil,
   Plus,
-  Search,
   Settings2,
   Trash2,
   UserRound,
@@ -82,12 +79,15 @@ type ShortcutDropTarget = DraggedSection & {
   position: 'before' | 'after';
 };
 type ShortcutTooltip = {
-  shortcutId: string;
-  url: string;
-  left: number;
-  top: number;
-  above: boolean;
+  anchor: HTMLElement;
+  shortcut: Shortcut;
 };
+
+function moveGlassHighlight(event: React.PointerEvent<HTMLDivElement>) {
+  if (event.pointerType === 'touch' || window.matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce)').matches) return;
+  const bar = event.currentTarget;
+  bar.style.setProperty('--light-x', `${event.clientX - bar.getBoundingClientRect().left}px`);
+}
 
 function ShortcutVisual({ shortcut }: { shortcut: Shortcut }) {
   const [faviconCandidateIndex, setFaviconCandidateIndex] = useState(0);
@@ -127,10 +127,6 @@ function App() {
   const favoriteGridRef = useRef<HTMLDivElement>(null);
   const favoritePositionsRef = useRef(new Map<string, DOMRect>());
   const favoriteHoverRef = useRef<string | null>(null);
-  const [shortcutSearch, setShortcutSearch] = useState('');
-  const [wallpaperUrl, setWallpaperUrl] = useState('https://picsum.photos/1920/1080');
-  const [wallpaperLoading, setWallpaperLoading] = useState(false);
-  const [wallpaperError, setWallpaperError] = useState('');
   const [isEditMode, setIsEditMode] = useState(false);
   const [userName, setUserName] = useState('');
   const simpleView = viewMode === 'simple' && !isEditMode;
@@ -225,13 +221,12 @@ function App() {
   }).format(now);
 
   const date = new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
+    year: simpleView ? 'numeric' : undefined,
     month: 'long',
     day: 'numeric',
-    weekday: 'long',
+    weekday: simpleView ? 'long' : 'short',
   }).format(now);
 
-  const shortcutSearchQuery = shortcutSearch.trim().toLocaleLowerCase();
   const allShortcuts = useMemo(() => groups.flatMap((group) => group.sections)
     .flatMap((section) => section.shortcuts), [groups]);
   const favoriteShortcuts = useMemo(() => favoriteShortcutIds.flatMap((id) => {
@@ -242,8 +237,6 @@ function App() {
     const shortcut = allShortcuts.find((item) => item.id === id);
     return shortcut ? [shortcut] : [];
   }) : favoriteShortcuts;
-  const visibleFavorites = displayedFavorites.filter((shortcut) =>
-    `${shortcut.title} ${shortcut.url}`.toLocaleLowerCase().includes(shortcutSearchQuery));
 
   function captureFavoritePositions() {
     favoritePositionsRef.current.clear();
@@ -357,18 +350,24 @@ function App() {
     setShortcutDropTarget(null);
   }
 
-  function showShortcutTooltip(element: HTMLElement, shortcutId: string, url: string) {
-    const bounds = element.getBoundingClientRect();
-    const above = bounds.bottom + 76 > window.innerHeight;
-    const halfWidth = Math.min(440, window.innerWidth - 32) / 2;
-    setShortcutTooltip({
-      shortcutId,
-      url,
-      left: Math.min(Math.max(bounds.left + bounds.width / 2, halfWidth + 16), window.innerWidth - halfWidth - 16),
-      top: above ? bounds.top - 8 : bounds.bottom + 8,
-      above,
-    });
-  }
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const tooltip = tooltipRef.current;
+    if (!shortcutTooltip || !tooltip) return;
+
+    const place = () => {
+      const bounds = shortcutTooltip.anchor.getBoundingClientRect();
+      const { width, height } = tooltip.getBoundingClientRect();
+      const left = bounds.left + (bounds.width - width) / 2;
+      const below = bounds.bottom + 8;
+      const top = below + height <= window.innerHeight - 8 ? below : bounds.top - height - 8;
+      tooltip.style.left = `${Math.max(16, Math.min(left, window.innerWidth - width - 16))}px`;
+      tooltip.style.top = `${Math.max(8, top)}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [shortcutTooltip]);
 
   function saveName(title: string) {
     if (!nameDialog) return;
@@ -528,35 +527,6 @@ function App() {
     setIsEditMode(false);
     setViewMode((current) => current === 'simple' ? 'cards' : 'simple');
     setShortcutTooltip(null);
-    void changeWallpaper();
-  }
-
-  async function changeWallpaper() {
-    if (wallpaperLoading) return;
-    setWallpaperLoading(true);
-    setWallpaperError('');
-    const url = `https://picsum.photos/1920/1080?random=${crypto.randomUUID()}`;
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const image = new Image();
-        const finish = (error?: Error) => {
-          window.clearTimeout(timeout);
-          image.onload = null;
-          image.onerror = null;
-          if (error) reject(error);
-          else resolve();
-        };
-        const timeout = window.setTimeout(() => finish(new Error('timeout')), 20_000);
-        image.onload = () => finish();
-        image.onerror = () => finish(new Error('load failed'));
-        image.src = url;
-      });
-      setWallpaperUrl(url);
-    } catch {
-      setWallpaperError('壁纸加载失败，请重试');
-    } finally {
-      setWallpaperLoading(false);
-    }
   }
 
   const clockBlock = (
@@ -580,31 +550,18 @@ function App() {
   return (
     <main
       className={`app-shell${simpleView ? ' is-simple-view' : ''}${isEditMode ? ' is-edit-mode' : ' is-use-mode'}`}
-      style={{ '--wallpaper-image': `url("${wallpaperUrl}")` } as CSSProperties}
     >
-      <header className="topbar">
-        <div className="menu-clock" aria-label={`${date}，${time}`}>
-          <span>{date}</span>
-          <time>{time}</time>
-        </div>
-        <div className="top-actions">
+      <div className="topbar" role="group" aria-label="仪表板工具">
+        <div className="top-actions" onPointerMove={moveGlassHighlight}>
+          <div className="menu-clock" aria-label={`${date}，${time}`}>
+            <span>{date}</span>
+            <time>{time}</time>
+          </div>
           <button className="icon-button view-mode-toggle" type="button" title={viewMode === 'simple' ? '切换到卡片版' : '切换到简洁版'}
             aria-label={viewMode === 'simple' ? '切换到卡片版' : '切换到简洁版'}
             onClick={switchLayout}>
             {viewMode === 'simple' ? <LayoutGrid size={18} /> : <PanelRight size={18} />}
           </button>
-          <button
-            className="icon-button wallpaper-button"
-            type="button"
-            onClick={() => void changeWallpaper()}
-            aria-label={wallpaperLoading ? '正在更换壁纸' : '更换壁纸'}
-            title={wallpaperLoading ? '正在更换壁纸…' : '更换壁纸'}
-            aria-busy={wallpaperLoading}
-            disabled={wallpaperLoading}
-          >
-            {wallpaperLoading ? <LoaderCircle size={18} className="wallpaper-spinner" /> : <ImagePlus size={18} />}
-          </button>
-          {wallpaperError && <span className="wallpaper-error" role="alert">{wallpaperError}</span>}
           <button
             className={`icon-button mode-toggle-button${isEditMode ? ' is-active' : ''}`}
             type="button"
@@ -647,33 +604,19 @@ function App() {
             <UserRound size={18} />
           </button>
         </div>
-      </header>
+      </div>
 
       {simpleView ? <div className="simple-dashboard">
         <section className="simple-start" aria-label="时间与快捷入口">
           {clockBlock}
-          <div className="simple-shortcut-search" role="search" aria-label="搜索常用入口">
-            <Search size={18} aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="搜索常用入口"
-              aria-controls="simple-shortcut-results"
-              placeholder="搜索常用入口…"
-              value={shortcutSearch}
-              onChange={(event) => { setShortcutSearch(event.target.value); setShortcutTooltip(null); }}
-              onKeyDown={(event) => { if (event.key === 'Escape') setShortcutSearch(''); }}
-            />
-            {shortcutSearch && <button type="button" aria-label="清空搜索" onClick={() => setShortcutSearch('')}><X size={16} /></button>}
-          </div>
           <section className="simple-link-group" aria-label="常用入口">
               <div className="favorites-heading">
-                <h2>常用</h2>
-                <div className="favorites-actions">
+                <div className="favorites-actions" onPointerMove={moveGlassHighlight}>
                   {favoriteShortcuts.length > 0 && <button type="button" aria-pressed={editingFavorites} onClick={() => { setEditingFavorites((current) => !current); setShortcutTooltip(null); }}>{editingFavorites ? <Check size={14} /> : <Pencil size={14} />}{editingFavorites ? '完成' : '管理'}</button>}
                   <button type="button" disabled={!isHydrated} onClick={() => setFavoritesDialogOpen(true)}><Plus size={15} />添加常用</button>
                 </div>
               </div>
-            <div id="simple-shortcut-results" className="simple-shortcuts" onScroll={() => setShortcutTooltip(null)}
+            <div className="simple-shortcuts" onScroll={() => setShortcutTooltip(null)}
               onDragOver={(event) => { if (draggedFavoriteId) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; } }}
               onDrop={(event) => {
                 if (!draggedFavoriteId) return;
@@ -684,7 +627,7 @@ function App() {
                 setFavoriteDropTarget(null);
                 favoriteHoverRef.current = null;
               }}>
-              <div ref={favoriteGridRef} className={`simple-link-grid${editingFavorites ? ' is-sorting-favorites' : ''}`}>{visibleFavorites.map((shortcut) => <div
+              <div ref={favoriteGridRef} className={`simple-link-grid${editingFavorites ? ' is-sorting-favorites' : ''}`}>{displayedFavorites.map((shortcut) => <div
                 className={`favorite-link-wrap${draggedFavoriteId === shortcut.id ? ' is-dragging' : ''}${favoriteDropTarget?.id === shortcut.id ? (favoriteDropTarget.after ? ' drop-after' : ' drop-before') : ''}`}
                 key={shortcut.id}
                 data-favorite-id={shortcut.id}
@@ -734,14 +677,13 @@ function App() {
                   favoriteHoverRef.current = null;
                 }}
                 aria-label={`${shortcut.title}，地址：${shortcut.url}`}
-                aria-describedby={shortcutTooltip?.shortcutId === shortcut.id ? 'shortcut-address-tooltip' : undefined}
-                onMouseEnter={(event) => { if (!draggedFavoriteId) showShortcutTooltip(event.currentTarget, shortcut.id, shortcut.url); }}
+                aria-describedby={shortcutTooltip?.shortcut.id === shortcut.id ? 'shortcut-address-tooltip' : undefined}
+                onMouseEnter={(event) => { if (!draggedFavoriteId) setShortcutTooltip({ anchor: event.currentTarget, shortcut }); }}
                 onMouseLeave={() => setShortcutTooltip(null)}
-                onFocus={(event) => showShortcutTooltip(event.currentTarget, shortcut.id, shortcut.url)}
+                onFocus={(event) => setShortcutTooltip({ anchor: event.currentTarget, shortcut })}
                 onBlur={() => setShortcutTooltip(null)}>
                 <span className="shortcut-icon"><ShortcutVisual shortcut={shortcut} /></span><span className="simple-link-title">{shortcut.title}</span>
               </a>{editingFavorites && <button className="favorite-remove" type="button" aria-label={`从常用移除${shortcut.title}`} title="从常用移除" onClick={() => toggleFavorite(shortcut.id)}><X size={13} /></button>}</div>)}</div>
-              {shortcutSearchQuery && visibleFavorites.length === 0 && <p className="simple-search-empty" role="status">未找到匹配的常用入口</p>}
             </div>
           </section>
         </section>
@@ -995,16 +937,16 @@ function App() {
                               draggable={isEditMode}
                               aria-label={`${shortcut.title}，地址：${shortcut.url}`}
                               aria-describedby={
-                                shortcutTooltip?.shortcutId === shortcut.id
+                                shortcutTooltip?.shortcut.id === shortcut.id
                                   ? 'shortcut-address-tooltip'
                                   : undefined
                               }
                               onMouseEnter={(event) =>
-                                showShortcutTooltip(event.currentTarget, shortcut.id, shortcut.url)
+                                setShortcutTooltip({ anchor: event.currentTarget, shortcut })
                               }
                               onMouseLeave={() => setShortcutTooltip(null)}
                               onFocus={(event) =>
-                                showShortcutTooltip(event.currentTarget, shortcut.id, shortcut.url)
+                                setShortcutTooltip({ anchor: event.currentTarget, shortcut })
                               }
                               onBlur={() => setShortcutTooltip(null)}
                               onDragStart={(event) => {
@@ -1100,11 +1042,12 @@ function App() {
       {shortcutTooltip && (
         <div
           id="shortcut-address-tooltip"
-          className={`shortcut-tooltip${shortcutTooltip.above ? ' is-above' : ''}`}
+          ref={tooltipRef}
+          className="shortcut-tooltip"
           role="tooltip"
-          style={{ left: shortcutTooltip.left, top: shortcutTooltip.top }}
         >
-          <span className="shortcut-tooltip-url">{shortcutTooltip.url}</span>
+          <strong aria-hidden="true">{shortcutTooltip.shortcut.title}</strong>
+          <span className="shortcut-tooltip-url">{shortcutTooltip.shortcut.url}</span>
         </div>
       )}
 
